@@ -51,6 +51,19 @@ test('a visitor browses, filters and opens a product', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'More in Mugs' })).toBeVisible();
 });
 
+test('filters the catalog by price', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Price' }).selectOption('over-50');
+  await expect(page).toHaveURL(/price=over-50/);
+  const cards = page.locator('.product-card');
+  // hoodie, keyboard and headphones are the ones above $50 in the sample data
+  await expect(cards).toHaveCount(3);
+  await expect(page.getByRole('link', { name: /Mechanical Keyboard/ })).toBeVisible();
+
+  await page.getByRole('combobox', { name: 'Price' }).selectOption('');
+  await expect(cards).toHaveCount(12);
+});
+
 test('adding to the cart while logged out goes to the login', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Add Desk Plant to the cart' }).click();

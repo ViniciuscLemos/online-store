@@ -36,6 +36,13 @@ function Featured() {
   );
 }
 
+// a few ranges are quicker to use than two number fields, and they fit the sample prices
+const PRICES = {
+  'under-20': { label: 'Under $20', max: 1999 },
+  '20-50': { label: '$20 to $50', min: 2000, max: 5000 },
+  'over-50': { label: 'Over $50', min: 5001 },
+};
+
 export default function Shop() {
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState(null);
@@ -49,6 +56,7 @@ export default function Shop() {
   const page = Number(params.get('page') ?? 1);
   const search = params.get('search') ?? '';
   const inStock = params.get('in_stock') === '1';
+  const price = PRICES[params.get('price')] ? params.get('price') : '';
 
   useEffect(() => {
     api.get('/products/categories').then((r) => setCategories(r.categories)).catch(() => {});
@@ -59,6 +67,11 @@ export default function Shop() {
     if (category) query.set('category', category);
     if (search) query.set('search', search);
     if (inStock) query.set('in_stock', '1');
+    if (price) {
+      const { min, max } = PRICES[price];
+      if (min !== undefined) query.set('min_price', min);
+      if (max !== undefined) query.set('max_price', max);
+    }
     // the free server sleeps when nobody uses it, so the first load can take a while
     const timer = setTimeout(() => setSlow(true), 4000);
     api
@@ -73,7 +86,7 @@ export default function Shop() {
         setSlow(false);
       });
     return () => clearTimeout(timer);
-  }, [search, category, sort, page, inStock, attempt]);
+  }, [search, category, sort, page, inStock, price, attempt]);
 
   // changing a filter goes back to page 1
   function update(changes) {
@@ -88,7 +101,7 @@ export default function Shop() {
 
   return (
     <>
-      {!category && !search && page === 1 && <Featured />}
+      {!category && !search && !price && page === 1 && <Featured />}
 
       <div className="catalog-head">
         <div>
@@ -99,6 +112,15 @@ export default function Shop() {
         <label className="in-stock small">
           <input type="checkbox" checked={inStock} onChange={(e) => update({ in_stock: e.target.checked ? '1' : '' })} />
           Only in stock
+        </label>
+        <label className="sort">
+          <span className="muted small">Price</span>
+          <select value={price} onChange={(e) => update({ price: e.target.value })}>
+            <option value="">Any</option>
+            {Object.entries(PRICES).map(([value, { label }]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
         </label>
         <label className="sort">
           <span className="muted small">Sort by</span>
