@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, ilike, lte, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, ilike, lte, or, type SQL } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireRole } from '../auth/middlewares.js';
@@ -70,6 +70,8 @@ export function productRoutes(db: Db) {
       searchFilter(q.search),
       q.category ? eq(products.category, q.category) : undefined,
       q.in_stock ? gt(products.stock, 0) : undefined,
+      q.min_price !== undefined ? gte(products.priceCents, q.min_price) : undefined,
+      q.max_price !== undefined ? lte(products.priceCents, q.max_price) : undefined,
     );
     const { rows, meta } = await page(db, where, SORTS[q.sort], q.page, q.limit);
     res.json({ products: rows.map(toPublicProduct), ...meta });

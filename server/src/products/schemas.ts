@@ -52,14 +52,24 @@ export const productUpdate = z
 
 const page = z.coerce.number().int().min(1).default(1);
 
-export const listQuery = z.object({
-  search: z.string().trim().max(100).optional(),
-  category: z.string().trim().max(40).optional(),
-  sort: z.enum(['newest', 'price_asc', 'price_desc', 'name']).default('newest'),
-  in_stock: z.literal('1').optional(),
-  page,
-  limit: z.coerce.number().int().min(1).max(60).default(12),
-});
+const cents = z.coerce.number().int('Prices are in cents.').min(0).max(10_000_000).optional();
+
+export const listQuery = z
+  .object({
+    search: z.string().trim().max(100).optional(),
+    category: z.string().trim().max(40).optional(),
+    sort: z.enum(['newest', 'price_asc', 'price_desc', 'name']).default('newest'),
+    in_stock: z.literal('1').optional(),
+    // a price range in cents, both ends included
+    min_price: cents,
+    max_price: cents,
+    page,
+    limit: z.coerce.number().int().min(1).max(60).default(12),
+  })
+  .refine((q) => q.min_price === undefined || q.max_price === undefined || q.min_price <= q.max_price, {
+    message: 'min_price is above max_price.',
+    path: ['min_price'],
+  });
 
 export const adminListQuery = z.object({
   search: z.string().trim().max(100).optional(),

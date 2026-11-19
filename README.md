@@ -123,7 +123,7 @@ I first tried to deploy with PGlite to avoid a separate database, but Postgres r
 ## API routes
 
 ```
-GET    /api/products                       catalog (search, category, sort, pages)
+GET    /api/products                       catalog (search, category, price range, sort, pages)
 GET    /api/products/categories
 GET    /api/products/:slug
 

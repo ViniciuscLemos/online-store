@@ -65,6 +65,21 @@ describe('store catalog', () => {
     expect((await request(ctx.app).get('/api/products?in_stock=yes')).status).toBe(400);
   });
 
+  it('filters by a price range in cents', async () => {
+    const agent = await admin();
+    await agent.post('/api/admin/products').send({ ...mug, name: 'Cheap Mug', priceCents: 900 });
+    await agent.post('/api/admin/products').send(mug);
+    await agent.post('/api/admin/products').send({ ...mug, name: 'Fancy Mug', priceCents: 4500 });
+
+    const names = async (query: string) =>
+      (await request(ctx.app).get(`/api/products?sort=price_asc&${query}`)).body.products.map((p: { name: string }) => p.name);
+    expect(await names('min_price=1000')).toEqual(['Blue Mug', 'Fancy Mug']);
+    expect(await names('max_price=1500')).toEqual(['Cheap Mug', 'Blue Mug']);
+    expect(await names('min_price=1500&max_price=1500')).toEqual(['Blue Mug']);
+    expect((await request(ctx.app).get('/api/products?min_price=50&max_price=10')).status).toBe(400);
+    expect((await request(ctx.app).get('/api/products?min_price=9.99')).status).toBe(400);
+  });
+
   it('search treats % and _ as plain text', async () => {
     const agent = await admin();
     await agent.post('/api/admin/products').send({ ...mug, name: '100% Cotton Bag' });
