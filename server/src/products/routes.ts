@@ -112,7 +112,14 @@ export function adminProductRoutes(db: Db) {
       archived: eq(products.active, false),
       low_stock: and(eq(products.active, true), lte(products.stock, LOW_STOCK)),
     }[q.status];
-    const { rows, meta } = await page(db, and(status, searchFilter(q.search)), [asc(products.name)], q.page, q.limit);
+    // stock first is "what do I need to buy", updated first is "what did I just change"
+    const orderBy = {
+      name: [asc(products.name)],
+      stock: [asc(products.stock), asc(products.name)],
+      price: [desc(products.priceCents), asc(products.name)],
+      updated: [desc(products.updatedAt), asc(products.name)],
+    }[q.sort];
+    const { rows, meta } = await page(db, and(status, searchFilter(q.search)), orderBy, q.page, q.limit);
     res.json({ products: rows, ...meta });
   });
 

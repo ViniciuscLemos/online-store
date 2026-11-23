@@ -165,6 +165,12 @@ describe('admin products', () => {
 
     const low = await agent.get('/api/admin/products?status=low_stock');
     expect(low.body.products.map((p: { name: string }) => p.name).sort()).toEqual(['Dev Cap', 'Large Mouse Pad']);
+
+    const byStock = await agent.get('/api/admin/products?sort=stock&limit=3');
+    expect(byStock.body.products.map((p: { name: string }) => p.name)).toEqual(['Large Mouse Pad', 'Dev Cap', 'Mechanical Keyboard']);
+    const byPrice = await agent.get('/api/admin/products?sort=price&limit=1');
+    expect(byPrice.body.products[0].name).toBe('Mechanical Keyboard');
+    expect((await agent.get('/api/admin/products?sort=random')).status).toBe(400);
   });
 
   it('the database refuses a negative stock even outside the API', async () => {

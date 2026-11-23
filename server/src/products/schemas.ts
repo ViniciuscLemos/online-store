@@ -74,6 +74,7 @@ export const listQuery = z
 export const adminListQuery = z.object({
   search: z.string().trim().max(100).optional(),
   status: z.enum(['all', 'active', 'archived', 'low_stock']).default('all'),
+  sort: z.enum(['name', 'stock', 'price', 'updated']).default('name'),
   page,
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });

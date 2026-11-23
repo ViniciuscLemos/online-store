@@ -146,7 +146,7 @@ GET    /api/orders/:id
 POST   /api/orders/:id/cancel
 POST   /api/webhooks/stripe
 
-GET    /api/admin/products                 admin only from here on
+GET    /api/admin/products                 admin only from here on (sort by name, stock, price or updated)
 POST   /api/admin/products
 PATCH  /api/admin/products/:id
 DELETE /api/admin/products/:id             archives
