@@ -233,6 +233,9 @@ describe('admin orders', () => {
 
     const list = await admin.agent.get('/api/admin/orders?status=pending');
     expect(list.body.orders[0]).toMatchObject({ id: body.order.id, customer: { email: 'ana@example.com' } });
+    expect((await admin.agent.get('/api/admin/orders?customer=ANA@EXAMPLE')).body.total).toBe(1);
+    expect((await admin.agent.get('/api/admin/orders?customer=bruno')).body.total).toBe(0);
+    expect((await admin.agent.get('/api/admin/orders?customer=a')).status).toBe(400);
 
     // can't ship before it's paid
     expect((await admin.agent.post(`/api/admin/orders/${body.order.id}/ship`)).status).toBe(409);

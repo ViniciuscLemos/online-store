@@ -150,7 +150,7 @@ GET    /api/admin/products                 admin only from here on
 POST   /api/admin/products
 PATCH  /api/admin/products/:id
 DELETE /api/admin/products/:id             archives
-GET    /api/admin/orders
+GET    /api/admin/orders                   by status or customer (name or email)
 POST   /api/admin/orders/:id/ship
 GET    /api/admin/users
 PATCH  /api/admin/users/:id/role

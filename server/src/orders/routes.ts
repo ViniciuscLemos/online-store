@@ -1,4 +1,4 @@
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, or } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireLogin, requireRole } from '../auth/middlewares.js';
@@ -59,13 +59,19 @@ export function adminOrderRoutes(db: Db, service: OrderService) {
 
   const listQuery = z.object({
     status: z.enum(orderStatus.enumValues).optional(),
+    // "a customer called asking about their order": part of the name or the email
+    customer: z.string().trim().min(2).max(100).optional(),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(30),
   });
 
   r.get('/', async (req, res) => {
     const q = listQuery.parse(req.query);
-    const where = q.status ? eq(orders.status, q.status) : undefined;
+    const pattern = q.customer && `%${q.customer.replace(/[\\%_]/g, '\\$&')}%`;
+    const where = and(
+      q.status ? eq(orders.status, q.status) : undefined,
+      pattern ? or(ilike(users.name, pattern), ilike(users.email, pattern)) : undefined,
+    );
     const [list, counted] = await Promise.all([
       db
         .select({ order: orders, customer: { name: users.name, email: users.email } })
@@ -75,7 +81,8 @@ export function adminOrderRoutes(db: Db, service: OrderService) {
         .orderBy(desc(orders.createdAt))
         .limit(q.limit)
         .offset((q.page - 1) * q.limit),
-      db.select({ total: count() }).from(orders).where(where),
+      // the count needs the join too, since the customer filter looks at users
+      db.select({ total: count() }).from(orders).innerJoin(users, eq(orders.userId, users.id)).where(where),
     ]);
     const full = await withItems(
       db,
