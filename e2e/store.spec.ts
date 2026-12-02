@@ -64,6 +64,17 @@ test('filters the catalog by price', async ({ page }) => {
   await expect(cards).toHaveCount(12);
 });
 
+test('when the filters leave nothing, each one can be taken out on its own', async ({ page }) => {
+  await page.goto('/?category=Mugs&price=over-50&in_stock=1');
+  await expect(page.getByRole('heading', { name: 'Nothing with all these filters' })).toBeVisible();
+  const on = page.getByRole('group', { name: 'Filters on' });
+  await expect(on.getByRole('button')).toHaveCount(3);
+  await on.getByRole('button', { name: 'Remove the filter Over $50' }).click();
+  await expect(page).toHaveURL(/category=Mugs/);
+  await expect(page).not.toHaveURL(/price=/);
+  await expect(page.locator('.product-card')).toHaveCount(2);
+});
+
 test('adding to the cart while logged out goes to the login', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Add Desk Plant to the cart' }).click();

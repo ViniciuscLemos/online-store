@@ -1121,6 +1121,14 @@ button.link.remove:hover {
   max-width: 420px;
 }
 
+.filters-on {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 20px;
+}
+
 /* a message with an action on the right (try again, etc.) */
 .notice {
   display: flex;

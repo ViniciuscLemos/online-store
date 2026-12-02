@@ -88,6 +88,14 @@ export default function Shop() {
     return () => clearTimeout(timer);
   }, [search, category, sort, page, inStock, price, attempt]);
 
+  // what is narrowing the list down now, each with the change that takes it out
+  const filtersOn = [
+    search && [`"${search}"`, { search: '' }],
+    category && [category, { category: '' }],
+    price && [PRICES[price].label, { price: '' }],
+    inStock && ['Only in stock', { in_stock: '' }],
+  ].filter(Boolean);
+
   // changing a filter goes back to page 1
   function update(changes) {
     const next = new URLSearchParams(params);
@@ -160,9 +168,20 @@ export default function Shop() {
       )}
       {data && data.products.length === 0 && (
         <div className="empty-state">
-          <h2>{search ? `Nothing matches "${search}"` : 'Nothing here yet'}</h2>
-          <p className="muted">Try another word or look at everything in the store.</p>
-          <button className="secondary" onClick={() => setParams({})}>See all products</button>
+          <h2>{search ? `Nothing matches "${search}"` : filtersOn.length ? 'Nothing with all these filters' : 'Nothing here yet'}</h2>
+          {/* "See all" throws away every filter; taking out one at a time is usually what's wanted */}
+          {filtersOn.length > 0 ? (
+            <div className="filters-on" role="group" aria-label="Filters on">
+              {filtersOn.map(([label, change]) => (
+                <button key={label} className="secondary" onClick={() => update(change)} aria-label={`Remove the filter ${label}`}>
+                  {label} <span aria-hidden="true">×</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="muted">Try another word or look at everything in the store.</p>
+          )}
+          <button className={filtersOn.length ? 'link' : 'secondary'} onClick={() => setParams({})}>See all products</button>
         </div>
       )}
 
