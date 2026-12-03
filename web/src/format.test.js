@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { money, shortId, stockLabel, toCents } from './format';
+import { remember } from './recent';
 
 describe('format', () => {
   it('formats cents as dollars', () => {
@@ -24,5 +25,13 @@ describe('format', () => {
 
   it('shortens the order id', () => {
     expect(shortId('3f2a9c1e-aaaa-bbbb')).toBe('3F2A9C1E');
+  });
+});
+
+describe('recently viewed', () => {
+  it('keeps the last ones, newest first and each once', () => {
+    expect(remember([], 'mug')).toEqual(['mug']);
+    expect(remember(['mug', 'tee'], 'tee')).toEqual(['tee', 'mug']);
+    expect(remember(['a', 'b', 'c', 'd'], 'e')).toEqual(['e', 'a', 'b', 'c']);
   });
 });

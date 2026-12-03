@@ -51,6 +51,18 @@ test('a visitor browses, filters and opens a product', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'More in Mugs' })).toBeVisible();
 });
 
+test('a product page shows the ones looked at before it', async ({ page }) => {
+  await page.goto('/products/desk-plant');
+  await expect(page.getByRole('heading', { name: 'You looked at' })).toHaveCount(0);
+  await page.goto('/products/dev-cap');
+  const looked = page.locator('section', { has: page.getByRole('heading', { name: 'You looked at' }) });
+  await expect(looked.getByRole('link', { name: /Desk Plant/i }).first()).toBeVisible();
+  // the page itself isn't in its own list
+  await page.goto('/products/desk-plant');
+  await expect(looked.getByRole('link', { name: /Dev Cap/i }).first()).toBeVisible();
+  await expect(looked.getByRole('link', { name: /Desk Plant/i })).toHaveCount(0);
+});
+
 test('filters the catalog by price', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('combobox', { name: 'Price' }).selectOption('over-50');

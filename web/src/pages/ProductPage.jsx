@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api';
 import { ProductCard, ProductImage, QuantityPicker, Skeleton } from '../components/common';
 import { money, stockLabel } from '../format';
+import { loadRecent, remember, saveRecent } from '../recent';
 import { useStore } from '../store';
 import NotFound from './NotFound';
 
@@ -14,6 +15,7 @@ export default function ProductPage() {
   const [quantity, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
   const [related, setRelated] = useState([]);
+  const [recent, setRecent] = useState([]);
 
   useEffect(() => {
     setProduct(undefined);
@@ -21,6 +23,19 @@ export default function ProductPage() {
       .get(`/products/${slug}`)
       .then((r) => setProduct(r.product))
       .catch(() => setProduct(null));
+  }, [slug]);
+
+  // the ones looked at before this one, loaded fresh; then this one goes to the top of the list
+  useEffect(() => {
+    const before = loadRecent().filter((s) => s !== slug);
+    saveRecent(remember(loadRecent(), slug));
+    if (!before.length) return setRecent([]);
+    let live = true;
+    Promise.allSettled(before.map((s) => api.get(`/products/${s}`))).then((results) => {
+      // one taken off the shop since is just left out
+      if (live) setRecent(results.filter((r) => r.status === 'fulfilled').map((r) => r.value.product));
+    });
+    return () => { live = false; };
   }, [slug]);
 
   // a few more products from the same category, below the product
@@ -137,6 +152,15 @@ export default function ProductPage() {
           </div>
           <div className="grid">
             {related.map((p) => <ProductCard key={p.id} product={p} />)}
+          </div>
+        </section>
+      )}
+
+      {recent.length > 0 && (
+        <section className="related">
+          <h2>You looked at</h2>
+          <div className="grid">
+            {recent.map((p) => <ProductCard key={p.id} product={p} />)}
           </div>
         </section>
       )}
