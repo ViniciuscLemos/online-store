@@ -15,8 +15,8 @@
     "typecheck": "npm run typecheck -w server"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.13.0",
-    "@playwright/test": "^1.64.0",
-    "concurrently": "^10.0.6"
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1",
+    "concurrently": "^10.0.7"
   }
 }
