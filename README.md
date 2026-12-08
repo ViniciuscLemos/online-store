@@ -25,7 +25,7 @@ It's the biggest project in my portfolio. I wanted something close to a real sto
 
 **For customers:** browse and search the catalog, filter by category, price range and what is in stock, add to the cart straight from the product card or from the product page (the cart lives in the database, so it follows you between devices), see more products from the same category, find again the last products looked at (kept in the browser, loaded fresh so the price is never an old one), check out with Stripe, follow the order status on a Placed → Paid → Shipped timeline, get an email when the payment goes through and when the order ships. Confirming the email is required before the first order, and there's a "forgot my password" flow.
 
-**For admins:** create, edit and archive products, see which ones are low on stock, see every order with the customer and mark paid orders as shipped, and promote or demote other users.
+**For admins:** see the last 30 days on top of the orders (how much was sold, how many paid orders, the average order, how many wait to ship and what sold the most), create, edit and archive products, see which ones are low on stock, see every order with the customer and mark paid orders as shipped, and promote or demote other users.
 
 <p>
   <img src="docs/screenshot-cart.png" alt="Cart" width="49%">
@@ -152,6 +152,7 @@ PATCH  /api/admin/products/:id
 DELETE /api/admin/products/:id             archives
 GET    /api/admin/orders                   by status or customer (name or email)
 POST   /api/admin/orders/:id/ship
+GET    /api/admin/stats                    paid orders of the last days (?days=30): total, average, waiting to ship, top 5
 GET    /api/admin/users
 PATCH  /api/admin/users/:id/role
 ```

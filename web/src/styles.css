@@ -1385,6 +1385,14 @@ button.link.remove:hover {
 }
 
 /* admin */
+/* the four numbers on top of the admin orders */
+.overview { margin: 0 0 18px; }
+.overview dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 8px; }
+.overview dl > div { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); padding: 10px 12px; }
+.overview dt { font-size: 0.8rem; color: var(--muted); }
+.overview dd { margin: 4px 0 0; font-size: 1.25rem; font-weight: 600; }
+@media (max-width: 640px) { .overview dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 .filters {
   display: flex;
   gap: 10px;

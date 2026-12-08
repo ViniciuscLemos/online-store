@@ -4,6 +4,30 @@ import { Loading, Pagination, StatusBadge } from '../../components/common';
 import { date, money, shortId } from '../../format';
 import { useStore } from '../../store';
 
+// the last 30 days on top of the list, so the first thing an admin sees is how it's going
+function Overview() {
+  const [stats, setStats] = useState(null);
+  useEffect(() => {
+    api.get('/admin/stats?days=30').then(setStats).catch(() => setStats(null));
+  }, []);
+  if (!stats) return null;
+  return (
+    <section className="overview" aria-label="Last 30 days">
+      <dl>
+        <div><dt>Sold, last 30 days</dt><dd>{money(stats.revenueCents)}</dd></div>
+        <div><dt>Paid orders</dt><dd>{stats.orders}</dd></div>
+        <div><dt>Average order</dt><dd>{money(stats.averageCents)}</dd></div>
+        <div><dt>Waiting to ship</dt><dd>{stats.waitingToShip}</dd></div>
+      </dl>
+      {stats.top.length > 0 && (
+        <p className="muted small">
+          Sold the most: {stats.top.map((t) => `${t.name} (${t.units})`).join(', ')}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function AdminOrders() {
   const { notify } = useStore();
   const [status, setStatus] = useState('');
@@ -32,6 +56,7 @@ export default function AdminOrders() {
 
   return (
     <>
+      <Overview />
       <div className="filters">
         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Status">
           <option value="">All orders</option>
