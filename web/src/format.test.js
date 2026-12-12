@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { money, shortId, stockLabel, toCents } from './format';
+import { money, reorderMessage, shortId, stockLabel, toCents } from './format';
 import { remember } from './recent';
+
+describe('buy again', () => {
+  it('says how much went back and what did not', () => {
+    expect(reorderMessage({ added: [{ name: 'Mug', quantity: 2, asked: 2 }], skipped: [] })).toBe('Added 2 items to the cart.');
+    expect(
+      reorderMessage({
+        added: [{ name: 'Mug', quantity: 1, asked: 3 }],
+        skipped: [
+          { name: 'Cap', reason: 'out of stock' },
+          { name: 'Old shirt', reason: 'gone' },
+        ],
+      }),
+    ).toBe("Added 1 item to the cart. There was only 1 of Mug left. Cap is out of stock. Old shirt isn't sold anymore.");
+    expect(reorderMessage({ added: [], skipped: [{ name: 'Cap', reason: 'out of stock' }] })).toBe(
+      'Nothing could go back to the cart. Cap is out of stock.',
+    );
+  });
+});
 
 describe('format', () => {
   it('formats cents as dollars', () => {

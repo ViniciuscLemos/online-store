@@ -3,9 +3,10 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireLogin, requireRole } from '../auth/middlewares.js';
 import type { Db } from '../db/index.js';
-import { orders, orderStatus, users } from '../db/schema.js';
+import { cartItems, orders, orderStatus, products, users } from '../db/schema.js';
 import { HttpError, notFound } from '../lib/errors.js';
 import type { PaymentProvider } from '../payments/provider.js';
+import { getCart } from '../cart/routes.js';
 import { withItems, type OrderService } from './service.js';
 
 const idSchema = z.uuid('Invalid id.');
@@ -37,6 +38,45 @@ export function orderRoutes(db: Db, service: OrderService) {
       .where(and(eq(orders.id, id), eq(orders.userId, req.user!.id)));
     if (!order) throw notFound('Order');
     res.json({ order: (await withItems(db, [order]))[0] });
+  });
+
+  // "buy again": what was in the order goes back to the cart, as far as the store has it today.
+  // It adds to what's already in the cart, never past the stock, and says what it couldn't add
+  r.post('/:id/reorder', async (req, res) => {
+    const id = idSchema.parse(req.params.id);
+    const userId = req.user!.id;
+    const [order] = await db
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, id), eq(orders.userId, userId)));
+    if (!order) throw notFound('Order');
+    const [full] = await withItems(db, [order]);
+
+    const added: { name: string; quantity: number; asked: number }[] = [];
+    const skipped: { name: string; reason: 'gone' | 'out of stock' }[] = [];
+    for (const item of full!.items) {
+      const [product] = await db.select().from(products).where(eq(products.id, item.productId));
+      if (!product || !product.active) {
+        skipped.push({ name: item.name, reason: 'gone' });
+        continue;
+      }
+      const [inCart] = await db
+        .select({ quantity: cartItems.quantity })
+        .from(cartItems)
+        .where(and(eq(cartItems.userId, userId), eq(cartItems.productId, product.id)));
+      const have = inCart?.quantity ?? 0;
+      const quantity = Math.min(have + item.quantity, product.stock, 99);
+      if (quantity <= have) {
+        skipped.push({ name: product.name, reason: 'out of stock' });
+        continue;
+      }
+      await db
+        .insert(cartItems)
+        .values({ userId, productId: product.id, quantity })
+        .onConflictDoUpdate({ target: [cartItems.userId, cartItems.productId], set: { quantity } });
+      added.push({ name: product.name, quantity: quantity - have, asked: item.quantity });
+    }
+    res.json({ cart: await getCart(db, userId), added, skipped });
   });
 
   r.post('/:id/cancel', async (req, res) => {

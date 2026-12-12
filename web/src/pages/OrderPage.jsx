@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../api';
 import { Skeleton, StatusBadge } from '../components/common';
-import { date, money, shortId } from '../format';
+import { date, money, reorderMessage, shortId } from '../format';
 import { useStore } from '../store';
 import NotFound from './NotFound';
 
@@ -30,6 +30,8 @@ export default function OrderPage() {
   const [params] = useSearchParams();
   const { refreshCart, notify } = useStore();
   const [order, setOrder] = useState(undefined);
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
 
   const load = useCallback(
     () =>
@@ -63,6 +65,20 @@ export default function OrderPage() {
       notify('Order canceled.');
     } catch (e) {
       notify(e.message, 'error');
+    }
+  }
+
+  async function buyAgain() {
+    setBusy(true);
+    try {
+      const result = await api.post(`/orders/${id}/reorder`);
+      await refreshCart();
+      notify(reorderMessage(result), result.added.length ? 'ok' : 'error');
+      if (result.added.length) navigate('/cart');
+    } catch (e) {
+      notify(e.message, 'error');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -109,6 +125,13 @@ export default function OrderPage() {
         <div className="actions">
           {order.paymentUrl && <a className="button" href={order.paymentUrl}>Pay now</a>}
           <button className="secondary" onClick={cancel}>Cancel order</button>
+        </div>
+      )}
+      {order.status !== 'pending' && (
+        <div className="actions">
+          <button className="secondary" onClick={buyAgain} disabled={busy}>
+            {busy ? 'Adding...' : 'Buy again'}
+          </button>
         </div>
       )}
     </div>

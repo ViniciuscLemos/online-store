@@ -65,6 +65,48 @@ describe('cart', () => {
   });
 });
 
+describe('buy again', () => {
+  it('puts the order back in the cart, as far as the stock goes', async () => {
+    const { agent } = await verifiedCustomer(ctx);
+    const mug = await product({ stock: 10 });
+    const shirt = await product({ name: 'Shirt', stock: 10 });
+    const cap = await product({ name: 'Cap', stock: 10 });
+    await agent.put(`/api/cart/items/${mug.id}`).send({ quantity: 2 });
+    await agent.put(`/api/cart/items/${shirt.id}`).send({ quantity: 3 });
+    await agent.put(`/api/cart/items/${cap.id}`).send({ quantity: 1 });
+    const { order } = (await agent.post('/api/orders')).body;
+    await agent.delete('/api/cart');
+
+    // since then: the shirt has 1 left, the cap was archived, and a mug is already in the cart
+    const db = ctx.connection.db;
+    await db.update(products).set({ stock: 1 }).where(eq(products.id, shirt.id));
+    await db.update(products).set({ active: false }).where(eq(products.id, cap.id));
+    await agent.put(`/api/cart/items/${mug.id}`).send({ quantity: 1 });
+
+    const res = await agent.post(`/api/orders/${order.id}/reorder`);
+    expect(res.status).toBe(200);
+    expect(res.body.added).toEqual([
+      { name: 'Blue Mug', quantity: 2, asked: 2 },
+      { name: 'Shirt', quantity: 1, asked: 3 },
+    ]);
+    expect(res.body.skipped).toEqual([{ name: 'Cap', reason: 'gone' }]);
+    expect(res.body.cart.count).toBe(3 + 1);
+
+    // again: nothing more fits for the shirt
+    const again = await agent.post(`/api/orders/${order.id}/reorder`);
+    expect(again.body.skipped).toContainEqual({ name: 'Shirt', reason: 'out of stock' });
+  });
+
+  it("someone else's order is a 404", async () => {
+    const ana = await verifiedCustomer(ctx);
+    const mug = await product();
+    await ana.agent.put(`/api/cart/items/${mug.id}`).send({ quantity: 1 });
+    const { order } = (await ana.agent.post('/api/orders')).body;
+    const bia = await verifiedCustomer(ctx, { email: 'bia@example.com' });
+    expect((await bia.agent.post(`/api/orders/${order.id}/reorder`)).status).toBe(404);
+  });
+});
+
 describe('checkout', () => {
   it('needs a confirmed email', async () => {
     const { agent } = await register(ctx.app);

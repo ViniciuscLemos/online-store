@@ -135,6 +135,12 @@ test('full purchase: sign up, confirm email, cart, pay and the order email', asy
   // the cart is empty after paying
   await expect(page.getByRole('link', { name: 'Cart, 0 items' })).toBeVisible();
 
+  // buy again puts the same three units back and opens the cart
+  await page.getByRole('button', { name: 'Buy again' }).click();
+  await expect(page.getByText('Added 3 items to the cart.')).toBeVisible();
+  await expect(page).toHaveURL(/\/cart$/);
+  await expect(page.getByRole('link', { name: 'Cart, 3 items' })).toBeVisible();
+
   await page.goto('/inbox');
   await expect(page.getByRole('button', { name: /confirmed/ })).toBeVisible();
 });
