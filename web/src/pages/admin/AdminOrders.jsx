@@ -24,6 +24,14 @@ function Overview() {
           Sold the most: {stats.top.map((t) => `${t.name} (${t.units})`).join(', ')}
         </p>
       )}
+      {stats.runningOut?.length > 0 && (
+        <p className="small">
+          Running out at this pace:{' '}
+          {stats.runningOut
+            .map((p) => `${p.name} (${p.daysLeft === 0 ? 'out of stock' : `${p.stock} left, about ${p.daysLeft} ${p.daysLeft === 1 ? 'day' : 'days'}`})`)
+            .join(', ')}
+        </p>
+      )}
     </section>
   );
 }

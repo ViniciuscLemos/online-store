@@ -4,12 +4,21 @@ import { z } from 'zod';
 import { requireRole } from '../auth/middlewares.js';
 import { toPublic } from '../auth/sessions.js';
 import type { Db } from '../db/index.js';
-import { orderItems, orders, role, users } from '../db/schema.js';
+import { orderItems, orders, products, role, users } from '../db/schema.js';
 import { HttpError, notFound } from '../lib/errors.js';
 
 const idSchema = z.uuid('Invalid id.');
 const roleSchema = z.object({ role: z.enum(role.enumValues) });
 const statsSchema = z.object({ days: z.coerce.number().int().min(1).max(365).default(30) });
+// how far ahead "running out" looks: about the time it takes to get more from a supplier
+export const RESTOCK_DAYS = 14;
+
+// days until the stock is gone at the pace of the last days, rounded down. A product that
+// didn't sell has no pace, so it never runs out (null)
+export function daysOfStock(stock: number, unitsSold: number, days: number): number | null {
+  if (unitsSold <= 0) return null;
+  return Math.floor(stock / (unitsSold / days));
+}
 
 export function adminRoutes(db: Db) {
   const r = Router();
@@ -48,6 +57,26 @@ export function adminRoutes(db: Db) {
       .orderBy(sql`sum(${orderItems.quantity}) desc`, sql`max(${orderItems.name})`)
       .limit(5);
 
+    // low stock alone says little: 3 mugs is plenty if one sells a month, and 20 shirts is
+    // nothing if they go 5 a day. So the stock is weighed against what sold in the same days
+    const pace = await db
+      .select({
+        productId: products.id,
+        name: products.name,
+        stock: products.stock,
+        units: sql<number>`sum(${orderItems.quantity})::int`,
+      })
+      .from(orderItems)
+      .innerJoin(orders, eq(orders.id, orderItems.orderId))
+      .innerJoin(products, eq(products.id, orderItems.productId))
+      .where(and(sold, eq(products.active, true)))
+      .groupBy(products.id);
+    const runningOut = pace
+      .map((p) => ({ ...p, daysLeft: daysOfStock(p.stock, p.units, days)! }))
+      .filter((p) => p.daysLeft < RESTOCK_DAYS)
+      .sort((a, b) => a.daysLeft - b.daysLeft || a.name.localeCompare(b.name))
+      .slice(0, 5);
+
     const count = totals?.orders ?? 0;
     const revenueCents = totals?.revenueCents ?? 0;
     res.json({
@@ -57,6 +86,7 @@ export function adminRoutes(db: Db) {
       averageCents: count ? Math.round(revenueCents / count) : 0,
       waitingToShip: waiting?.count ?? 0,
       top,
+      runningOut,
     });
   });
 
