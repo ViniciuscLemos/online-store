@@ -92,6 +92,22 @@ export const cartItems = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.productId] }), check('cart_quantity_positive', sql`${t.quantity} > 0`)],
 );
 
+// "email me when it's back": one row per person and sold out product. The rows go away when
+// the email goes out, so coming back to stock twice doesn't email twice
+export const stockAlerts = pgTable(
+  'stock_alerts',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.productId] }), index('stock_alerts_product_idx').on(t.productId)],
+);
+
 export const orders = pgTable(
   'orders',
   {

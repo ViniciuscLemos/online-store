@@ -1644,3 +1644,13 @@ tr.archived td {
     white-space: nowrap;
   }
 }
+
+/* sold out: the "email me" button, or what was asked and a way to undo it */
+.buy.sold-out {
+  flex-wrap: wrap;
+}
+
+.buy.sold-out p {
+  flex-basis: 100%;
+  margin: 0;
+}

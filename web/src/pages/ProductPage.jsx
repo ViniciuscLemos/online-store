@@ -12,6 +12,8 @@ export default function ProductPage() {
   const { user, cart, setQuantity, notify } = useStore();
   const navigate = useNavigate();
   const [product, setProduct] = useState(undefined);
+  // whether this person asked for an email when it's back (only known when logged in)
+  const [alert, setAlert] = useState(false);
   const [quantity, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
   const [related, setRelated] = useState([]);
@@ -21,9 +23,12 @@ export default function ProductPage() {
     setProduct(undefined);
     api
       .get(`/products/${slug}`)
-      .then((r) => setProduct(r.product))
+      .then((r) => {
+        setProduct(r.product);
+        setAlert(!!r.alert);
+      })
       .catch(() => setProduct(null));
-  }, [slug]);
+  }, [slug, user?.id]);
 
   // the ones looked at before this one, loaded fresh; then this one goes to the top of the list
   useEffect(() => {
@@ -82,6 +87,20 @@ export default function ProductPage() {
     }
   }
 
+  async function toggleAlert() {
+    if (!user) return navigate(`/login?next=/products/${slug}`);
+    setBusy(true);
+    try {
+      const r = alert ? await api.delete(`/products/${slug}/alert`) : await api.put(`/products/${slug}/alert`);
+      setAlert(r.alert);
+      notify(r.alert ? `We'll email ${user.email} when it's back.` : "Okay, no email about this one.");
+    } catch (e) {
+      notify(e.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <nav className="breadcrumb small" aria-label="Breadcrumb">
@@ -113,8 +132,15 @@ export default function ProductPage() {
               </button>
             </div>
           ) : (
-            <div className="buy">
-              <button disabled>Sold out</button>
+            <div className="buy sold-out">
+              {alert ? (
+                <>
+                  <p className="small">You'll get an email when it's back.</p>
+                  <button className="secondary" onClick={toggleAlert} disabled={busy}>Don't email me</button>
+                </>
+              ) : (
+                <button onClick={toggleAlert} disabled={busy}>Email me when it's back</button>
+              )}
             </div>
           )}
           {inCart > 0 && (

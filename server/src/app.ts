@@ -69,7 +69,7 @@ export function createApp({ db, appUrl, mailer, payments, attemptLimit = 10 }: A
   app.use('/api/orders', orderRoutes(db, orders));
   if (payments.kind === 'demo') app.use('/api/demo-checkout', demoCheckoutRoutes(db, orders));
 
-  app.use('/api/admin/products', adminProductRoutes(db));
+  app.use('/api/admin/products', adminProductRoutes(db, mailer, appUrl));
   app.use('/api/admin/orders', adminOrderRoutes(db, orders));
   app.use('/api/admin', adminRoutes(db));
 

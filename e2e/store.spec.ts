@@ -87,6 +87,12 @@ test('when the filters leave nothing, each one can be taken out on its own', asy
   await expect(page.locator('.product-card')).toHaveCount(2);
 });
 
+test('a sold out product asks a visitor to log in before taking an email', async ({ page }) => {
+  await page.goto('/products/large-mouse-pad');
+  await page.getByRole('button', { name: "Email me when it's back" }).click();
+  await expect(page).toHaveURL(/\/login\?next=/);
+});
+
 test('adding to the cart while logged out goes to the login', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Add Desk Plant to the cart' }).click();
@@ -102,6 +108,16 @@ test("can't check out before confirming the email", async ({ page }) => {
 
   await page.goto('/cart');
   await expect(page.getByRole('button', { name: 'Checkout' })).toBeDisabled();
+
+  // the "email me when it's back" doesn't need a confirmed email, only an account. It rides on
+  // this test because sign ups are limited per IP, and the suite already uses most of them
+  await page.goto('/products/large-mouse-pad');
+  await page.getByRole('button', { name: "Email me when it's back" }).click();
+  await expect(page.getByText("You'll get an email when it's back.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("You'll get an email when it's back.")).toBeVisible();
+  await page.getByRole('button', { name: "Don't email me" }).click();
+  await expect(page.getByRole('button', { name: "Email me when it's back" })).toBeVisible();
 });
 
 test('full purchase: sign up, confirm email, cart, pay and the order email', async ({ page }) => {

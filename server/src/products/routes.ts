@@ -1,9 +1,11 @@
-import { and, asc, count, desc, eq, gt, gte, ilike, lte, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, lte, or, type SQL } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireRole } from '../auth/middlewares.js';
+import { requireLogin, requireRole } from '../auth/middlewares.js';
 import type { Db } from '../db/index.js';
-import { products, type Product } from '../db/schema.js';
+import { products, stockAlerts, users, type Product } from '../db/schema.js';
+import type { Mailer } from '../email/mailer.js';
+import { backInStock } from '../email/templates.js';
 import { HttpError, notFound } from '../lib/errors.js';
 import { adminListQuery, listQuery, productInput, productUpdate, slugify } from './schemas.js';
 
@@ -86,20 +88,67 @@ export function productRoutes(db: Db) {
     res.json({ categories: rows.map((r) => r.category) });
   });
 
-  r.get('/:slug', async (req, res) => {
-    const slug = z.string().max(80).parse(req.params.slug);
+  async function bySlug(raw: unknown) {
+    const slug = z.string().max(80).parse(raw);
     const [product] = await db
       .select()
       .from(products)
       .where(and(eq(products.slug, slug), eq(products.active, true)));
     if (!product) throw notFound('Product');
-    res.json({ product: toPublicProduct(product) });
+    return product;
+  }
+
+  r.get('/:slug', async (req, res) => {
+    const product = await bySlug(req.params.slug);
+    // whether the person asked to be told when it's back; only there for someone logged in
+    let alert: boolean | undefined;
+    if (req.user) {
+      const [row] = await db
+        .select({ userId: stockAlerts.userId })
+        .from(stockAlerts)
+        .where(and(eq(stockAlerts.userId, req.user.id), eq(stockAlerts.productId, product.id)));
+      alert = !!row;
+    }
+    res.json({ product: toPublicProduct(product), ...(alert === undefined ? {} : { alert }) });
+  });
+
+  // "email me when it's back", only for something sold out right now
+  r.put('/:slug/alert', requireLogin, async (req, res) => {
+    const product = await bySlug(req.params.slug);
+    if (product.stock > 0) throw new HttpError(409, 'It is in stock now, no need to wait.');
+    await db.insert(stockAlerts).values({ userId: req.user!.id, productId: product.id }).onConflictDoNothing();
+    res.json({ alert: true });
+  });
+
+  r.delete('/:slug/alert', requireLogin, async (req, res) => {
+    const product = await bySlug(req.params.slug);
+    await db.delete(stockAlerts).where(and(eq(stockAlerts.userId, req.user!.id), eq(stockAlerts.productId, product.id)));
+    res.json({ alert: false });
   });
 
   return r;
 }
 
-export function adminProductRoutes(db: Db) {
+// a product that was sold out and has stock again: everyone who asked gets one email, and
+// their alerts are cleared. An archived product doesn't count, nobody could buy it
+export async function sendStockAlerts(db: Db, mailer: Mailer, appUrl: string, before: Product, after: Product) {
+  if (before.stock > 0 || after.stock === 0 || !after.active) return 0;
+  const waiting = await db
+    .delete(stockAlerts)
+    .where(eq(stockAlerts.productId, after.id))
+    .returning({ userId: stockAlerts.userId });
+  if (!waiting.length) return 0;
+  const people = await db
+    .select({ name: users.name, email: users.email })
+    .from(users)
+    .where(inArray(users.id, waiting.map((w) => w.userId)));
+  const url = `${appUrl}/products/${after.slug}`;
+  // one failed address shouldn't stop the others, nor the admin's save
+  const sent = await Promise.allSettled(people.map((p) => mailer.send(backInStock(p.name, p.email, after, url))));
+  return sent.filter((s) => s.status === 'fulfilled').length;
+}
+
+export function adminProductRoutes(db: Db, mailer: Mailer, appUrl: string) {
   const r = Router();
   r.use(requireRole('admin'));
   const idSchema = z.uuid('Invalid id.');
@@ -148,9 +197,12 @@ export function adminProductRoutes(db: Db) {
     const data = productUpdate.parse(req.body);
     if (Object.keys(data).length === 0) throw new HttpError(400, 'Nothing to update.');
     try {
+      const [before] = await db.select().from(products).where(eq(products.id, id));
+      if (!before) throw notFound('Product');
       const [updated] = await db.update(products).set(data).where(eq(products.id, id)).returning();
       if (!updated) throw notFound('Product');
-      res.json({ product: updated });
+      const alerted = await sendStockAlerts(db, mailer, appUrl, before, updated);
+      res.json({ product: updated, alerted });
     } catch (e) {
       if (isUniqueViolation(e)) throw new HttpError(409, `There is already a product with the url "${data.slug}".`);
       throw e;

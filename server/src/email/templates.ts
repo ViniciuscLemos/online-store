@@ -22,6 +22,24 @@ function layout(title: string, paragraphs: string[], button?: { label: string; u
 </div>`;
 }
 
+export function backInStock(name: string, to: string, product: { name: string; priceCents: number; stock: number }, url: string): Email {
+  const few = product.stock <= 5 ? ` Only ${product.stock} came in, so it may not last.` : '';
+  return {
+    to,
+    subject: `${product.name} is back in stock`,
+    text: `Hi ${name}!\n\n${product.name} is back in stock, for ${money(product.priceCents)}.${few}\n${url}\n\nYou asked to be told once; this is the only email about it.`,
+    html: layout(
+      `${product.name} is back in stock`,
+      [
+        `Hi ${escape(name)}!`,
+        `${escape(product.name)} is back, for ${money(product.priceCents)}.${few}`,
+        'You asked to be told once, so this is the only email about it.',
+      ],
+      { label: 'See the product', url },
+    ),
+  };
+}
+
 export function verifyEmail(name: string, to: string, url: string): Email {
   return {
     to,
