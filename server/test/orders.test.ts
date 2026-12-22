@@ -278,6 +278,14 @@ describe('admin orders', () => {
     expect((await admin.agent.get('/api/admin/orders?customer=ANA@EXAMPLE')).body.total).toBe(1);
     expect((await admin.agent.get('/api/admin/orders?customer=bruno')).body.total).toBe(0);
     expect((await admin.agent.get('/api/admin/orders?customer=a')).status).toBe(400);
+    // the number as the customer sees it, with the # or without, or just the start of it
+    const number = body.order.id.slice(0, 8).toUpperCase();
+    for (const typed of [`#${number}`, number, number.slice(0, 5)]) {
+      const found = await admin.agent.get('/api/admin/orders').query({ customer: typed });
+      expect(found.body.orders.map((o: { id: string }) => o.id)).toEqual([body.order.id]);
+    }
+    const other = (number[0] === 'A' ? 'B' : 'A') + number.slice(1);
+    expect((await admin.agent.get('/api/admin/orders').query({ customer: `#${other}` })).body.total).toBe(0);
 
     // can't ship before it's paid
     expect((await admin.agent.post(`/api/admin/orders/${body.order.id}/ship`)).status).toBe(409);

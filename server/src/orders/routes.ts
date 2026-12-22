@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, or } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireLogin, requireRole } from '../auth/middlewares.js';
@@ -99,7 +99,8 @@ export function adminOrderRoutes(db: Db, service: OrderService) {
 
   const listQuery = z.object({
     status: z.enum(orderStatus.enumValues).optional(),
-    // "a customer called asking about their order": part of the name or the email
+    // "a customer called asking about their order": part of the name or the email, or the
+    // order number they read on the screen (#1A2B3C4D, the start of the id)
     customer: z.string().trim().min(2).max(100).optional(),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(30),
@@ -108,9 +109,16 @@ export function adminOrderRoutes(db: Db, service: OrderService) {
   r.get('/', async (req, res) => {
     const q = listQuery.parse(req.query);
     const pattern = q.customer && `%${q.customer.replace(/[\\%_]/g, '\\$&')}%`;
+    const number = q.customer?.match(/^#?([0-9a-f]{4,8})$/i)?.[1]?.toLowerCase();
     const where = and(
       q.status ? eq(orders.status, q.status) : undefined,
-      pattern ? or(ilike(users.name, pattern), ilike(users.email, pattern)) : undefined,
+      pattern
+        ? or(
+            ilike(users.name, pattern),
+            ilike(users.email, pattern),
+            number ? sql`${orders.id}::text like ${`${number}%`}` : undefined,
+          )
+        : undefined,
     );
     const [list, counted] = await Promise.all([
       db

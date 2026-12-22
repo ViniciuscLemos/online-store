@@ -25,7 +25,7 @@ It's the biggest project in my portfolio. I wanted something close to a real sto
 
 **For customers:** browse and search the catalog, filter by category, price range and what is in stock, add to the cart straight from the product card or from the product page (the cart lives in the database, so it follows you between devices), see more products from the same category, find again the last products looked at (kept in the browser, loaded fresh so the price is never an old one), check out with Stripe, follow the order status on a Placed → Paid → Shipped timeline, buy an old order again in one click (it goes back to the cart as far as the stock goes today, and says what's out of stock or isn't sold anymore), ask for an email when a sold out product comes back (it goes out once, when an admin puts stock back, and only to the people who asked), get an email when the payment goes through and when the order ships. Confirming the email is required before the first order, and there's a "forgot my password" flow.
 
-**For admins:** see the last 30 days on top of the orders (how much was sold, how many paid orders, the average order, how many wait to ship and what sold the most), see what's running out at the pace it's selling (20 shirts is nothing if 2 go a day, 3 mugs is plenty if one goes a month), create, edit and archive products, see which ones are low on stock, see every order with the customer and mark paid orders as shipped, and promote or demote other users.
+**For admins:** see the last 30 days on top of the orders (how much was sold, how many paid orders, the average order, how many wait to ship and what sold the most), see what's running out at the pace it's selling (20 shirts is nothing if 2 go a day, 3 mugs is plenty if one goes a month), create, edit and archive products, see which ones are low on stock, see every order with the customer, find one by the customer's name, their email or the order number they read out (`#1A2B3C4D`), and mark paid orders as shipped, and promote or demote other users.
 
 <p>
   <img src="docs/screenshot-cart.png" alt="Cart" width="49%">
@@ -152,7 +152,7 @@ GET    /api/admin/products                 admin only from here on (sort by name
 POST   /api/admin/products
 PATCH  /api/admin/products/:id             stock going from 0 to more emails whoever asked ("alerted" says how many)
 DELETE /api/admin/products/:id             archives
-GET    /api/admin/orders                   by status or customer (name or email)
+GET    /api/admin/orders                   by status or customer (name, email or the start of the order number)
 POST   /api/admin/orders/:id/ship
 GET    /api/admin/stats                    paid orders of the last days (?days=30): total, average, waiting to ship, top 5, stock ending in < 14 days
 GET    /api/admin/users

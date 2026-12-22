@@ -41,16 +41,30 @@ export default function AdminOrders() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
+  const [typed, setTyped] = useState('');
+  const [search, setSearch] = useState('');
 
+  // waits for a pause in the typing; one letter would match nearly everyone, so it needs two
+  useEffect(() => {
+    const text = typed.trim().length >= 2 ? typed.trim() : '';
+    if (text === search) return undefined;
+    const timer = setTimeout(() => { setSearch(text); setPage(1); }, 300);
+    return () => clearTimeout(timer);
+  }, [typed, search]);
+
+  // returns a cancel, so a slow answer to an older search doesn't replace the newer one
   const load = useCallback(() => {
+    let current = true;
     const query = new URLSearchParams({ page });
     if (status) query.set('status', status);
-    api.get(`/admin/orders?${query}`).then(setData).catch((e) => notify(e.message, 'error'));
-  }, [status, page, notify]);
+    if (search) query.set('customer', search);
+    api.get(`/admin/orders?${query}`)
+      .then((d) => current && setData(d))
+      .catch((e) => current && notify(e.message, 'error'));
+    return () => { current = false; };
+  }, [status, search, page, notify]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => load(), [load]);
 
   async function ship(order) {
     try {
@@ -66,6 +80,14 @@ export default function AdminOrders() {
     <>
       <Overview />
       <div className="filters">
+        <input
+          type="search"
+          value={typed}
+          maxLength={100}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder="Name, email or #order"
+          aria-label="Search orders by customer or order number"
+        />
         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Status">
           <option value="">All orders</option>
           <option value="paid">Paid (to ship)</option>
@@ -96,7 +118,7 @@ export default function AdminOrders() {
               ))}
             </tbody>
           </table>
-          {data.orders.length === 0 && <p className="muted center">No orders here.</p>}
+          {data.orders.length === 0 && <p className="muted center">{search ? `No orders found for "${search}".` : 'No orders here.'}</p>}
           <Pagination page={data.page} totalPages={data.totalPages} onChange={setPage} />
         </div>
       )}
