@@ -1218,6 +1218,21 @@ button.link.remove:hover {
   margin: 8px 0 14px;
 }
 
+.tracking {
+  overflow-wrap: anywhere;
+}
+
+.ship-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 200px;
+}
+
+.ship-form input {
+  flex: 1 1 100%;
+}
+
 .order-page .card {
   margin: 14px 0;
 }

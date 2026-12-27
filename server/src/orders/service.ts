@@ -156,16 +156,27 @@ export function orderService(db: Db, payments: PaymentProvider, mailer: Mailer, 
       return canceled;
     },
 
-    async ship(orderId: string) {
+    async ship(orderId: string, trackingCode?: string) {
       const [shipped] = await db
         .update(orders)
-        .set({ status: 'shipped', shippedAt: new Date() })
+        .set({ status: 'shipped', shippedAt: new Date(), trackingCode })
         .where(and(eq(orders.id, orderId), eq(orders.status, 'paid')))
         .returning();
       if (!shipped) throw new HttpError(409, 'Only paid orders can be marked as shipped.');
       const [user] = await db.select().from(users).where(eq(users.id, shipped.userId));
       await mailer.send(templates.orderShipped(user!.name, user!.email, shipped, appUrl)).catch(() => {});
       return shipped;
+    },
+
+    // a code that came later or was typed wrong. No second email: the order page shows it
+    async setTracking(orderId: string, trackingCode: string) {
+      const [order] = await db
+        .update(orders)
+        .set({ trackingCode })
+        .where(and(eq(orders.id, orderId), eq(orders.status, 'shipped')))
+        .returning();
+      if (!order) throw new HttpError(409, 'Only shipped orders have a tracking code.');
+      return order;
     },
 
     // Pending orders whose checkout already ran out. With Stripe the "expired" webhook

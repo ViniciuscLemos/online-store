@@ -107,13 +107,19 @@ export function orderConfirmation(name: string, to: string, order: Order & { ite
 
 export function orderShipped(name: string, to: string, order: Order, appUrl: string): Email {
   const url = `${appUrl}/orders/${order.id}`;
+  const code = order.trackingCode;
   return {
     to,
     subject: `Order #${shortId(order.id)} shipped`,
-    text: `Hi ${name}!\n\nYour order #${shortId(order.id)} is on its way.\n\nSee it here: ${url}`,
-    html: layout(`Order #${shortId(order.id)} shipped`, [`Hi ${escape(name)}!`, 'Your order is on its way.'], {
-      label: 'See my order',
-      url,
-    }),
+    text: `Hi ${name}!\n\nYour order #${shortId(order.id)} is on its way.${code ? `\nTracking code: ${code}` : ''}\n\nSee it here: ${url}`,
+    html: layout(
+      `Order #${shortId(order.id)} shipped`,
+      [
+        `Hi ${escape(name)}!`,
+        'Your order is on its way.',
+        ...(code ? [`Tracking code: <b>${escape(code)}</b>`] : []),
+      ],
+      { label: 'See my order', url },
+    ),
   };
 }

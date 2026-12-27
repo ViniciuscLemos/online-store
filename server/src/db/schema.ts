@@ -124,6 +124,8 @@ export const orders = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     paidAt: timestamp('paid_at', { withTimezone: true }),
     shippedAt: timestamp('shipped_at', { withTimezone: true }),
+    // the carrier's code, when the package has one
+    trackingCode: text('tracking_code'),
     canceledAt: timestamp('canceled_at', { withTimezone: true }),
   },
   (t) => [index('orders_user_idx').on(t.userId), index('orders_status_idx').on(t.status)],

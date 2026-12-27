@@ -145,11 +145,25 @@ export function adminOrderRoutes(db: Db, service: OrderService) {
     });
   });
 
+  // carriers print the code in groups ("AB 123 456 789 BR"), and it gets pasted like that
+  const trackingCode = z
+    .string()
+    .transform((s) => s.replace(/\s+/g, '').toUpperCase())
+    .pipe(z.string().regex(/^[A-Z0-9-]{5,40}$/, 'A tracking code has 5 to 40 letters and numbers.'));
+
   // the only manual change is "shipped"; paid and canceled come from the payment
   r.post('/:id/ship', async (req, res) => {
     const id = idSchema.parse(req.params.id);
-    const shipped = await service.ship(id);
+    const body = z.object({ trackingCode: trackingCode.optional() }).parse(req.body ?? {});
+    const shipped = await service.ship(id, body.trackingCode);
     res.json({ order: (await withItems(db, [shipped]))[0] });
+  });
+
+  r.put('/:id/tracking', async (req, res) => {
+    const id = idSchema.parse(req.params.id);
+    const body = z.object({ trackingCode }).parse(req.body ?? {});
+    const order = await service.setTracking(id, body.trackingCode);
+    res.json({ order: (await withItems(db, [order]))[0] });
   });
 
   return r;

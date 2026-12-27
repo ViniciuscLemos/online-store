@@ -294,4 +294,32 @@ describe('admin orders', () => {
     expect(shipped.body.order.status).toBe('shipped');
     expect(ctx.mailer.inbox!('ana@example.com')[0]!.subject).toMatch(/shipped$/);
   });
+
+  it('a tracking code goes in the email and on the order, and can be fixed later', async () => {
+    const customer = await verifiedCustomer(ctx);
+    const mug = await product();
+    await customer.agent.put(`/api/cart/items/${mug.id}`).send({ quantity: 1 });
+    const { order } = (await customer.agent.post('/api/orders')).body;
+    await customer.agent.post(`/api/demo-checkout/${order.paymentId}/pay`);
+    const { agent } = await register(ctx.app, { email: 'admin@store.com' });
+    await makeAdmin(ctx, 'admin@store.com');
+    const url = `/api/admin/orders/${order.id}`;
+
+    // a bad code ships nothing, and there's no code before shipping
+    expect((await agent.post(`${url}/ship`).send({ trackingCode: '<b>12345</b>' })).status).toBe(400);
+    expect((await agent.put(`${url}/tracking`).send({ trackingCode: 'AB123456789BR' })).status).toBe(409);
+    expect((await customer.agent.get(`/api/orders/${order.id}`)).body.order.status).toBe('paid');
+
+    // pasted the way the label prints it
+    const shipped = await agent.post(`${url}/ship`).send({ trackingCode: ' ab 123 456 789 br' });
+    expect(shipped.body.order).toMatchObject({ status: 'shipped', trackingCode: 'AB123456789BR' });
+    const inbox = ctx.mailer.inbox!('ana@example.com');
+    expect(inbox[0]!.text).toContain('Tracking code: AB123456789BR');
+
+    const sent = inbox.length;
+    expect((await customer.agent.put(`${url}/tracking`).send({ trackingCode: 'XX999999999BR' })).status).toBe(403);
+    expect((await agent.put(`${url}/tracking`).send({ trackingCode: 'AB123456780BR' })).status).toBe(200);
+    expect((await customer.agent.get(`/api/orders/${order.id}`)).body.order.trackingCode).toBe('AB123456780BR');
+    expect(ctx.mailer.inbox!('ana@example.com').length).toBe(sent);
+  });
 });

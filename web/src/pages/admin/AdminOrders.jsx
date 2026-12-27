@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../api';
+import { api, fieldErrors } from '../../api';
 import { Loading, Pagination, StatusBadge } from '../../components/common';
 import { date, money, shortId } from '../../format';
 import { useStore } from '../../store';
@@ -36,6 +36,54 @@ function Overview() {
   );
 }
 
+// "Mark shipped" opens a field for the tracking code, which can stay empty; on a shipped order
+// the same field adds the code or fixes it
+function Shipping({ order, onSave }) {
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const shipped = order.status === 'shipped';
+  if (order.status !== 'paid' && !shipped) return null;
+
+  if (!open) {
+    return (
+      <>
+        {order.trackingCode && <div className="small tracking">{order.trackingCode}</div>}
+        <button
+          className={`small-button ${shipped ? 'secondary' : ''}`}
+          onClick={() => { setCode(order.trackingCode ?? ''); setOpen(true); }}
+        >
+          {!shipped ? 'Mark shipped' : order.trackingCode ? 'Fix code' : 'Add tracking'}
+        </button>
+      </>
+    );
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    const saved = await onSave(order, code.trim());
+    setBusy(false);
+    if (saved) setOpen(false);
+  }
+
+  return (
+    <form className="ship-form" onSubmit={submit}>
+      <input
+        autoFocus
+        value={code}
+        maxLength={60}
+        required={shipped}
+        onChange={(e) => setCode(e.target.value)}
+        placeholder={shipped ? 'Tracking code' : 'Tracking code (optional)'}
+        aria-label={`Tracking code for order #${shortId(order.id)}`}
+      />
+      <button className="small-button" disabled={busy}>{shipped ? 'Save' : 'Ship it'}</button>
+      <button type="button" className="small-button secondary" onClick={() => setOpen(false)}>Cancel</button>
+    </form>
+  );
+}
+
 export default function AdminOrders() {
   const { notify } = useStore();
   const [status, setStatus] = useState('');
@@ -66,13 +114,20 @@ export default function AdminOrders() {
 
   useEffect(() => load(), [load]);
 
-  async function ship(order) {
+  async function saveShipping(order, trackingCode) {
     try {
-      await api.post(`/admin/orders/${order.id}/ship`);
-      notify(`Order #${shortId(order.id)} marked as shipped. The customer got an email.`);
+      if (order.status === 'shipped') {
+        await api.put(`/admin/orders/${order.id}/tracking`, { trackingCode });
+        notify('Tracking code saved. The customer sees it on the order page.');
+      } else {
+        await api.post(`/admin/orders/${order.id}/ship`, trackingCode ? { trackingCode } : {});
+        notify(`Order #${shortId(order.id)} marked as shipped. The customer got an email.`);
+      }
       load();
+      return true;
     } catch (e) {
-      notify(e.message, 'error');
+      notify(fieldErrors(e).trackingCode ?? e.message, 'error');
+      return false;
     }
   }
 
@@ -113,7 +168,7 @@ export default function AdminOrders() {
                   <td className="small">{o.items.map((i) => `${i.quantity}x ${i.name}`).join(', ')}</td>
                   <td>{money(o.totalCents)}</td>
                   <td><StatusBadge status={o.status} /></td>
-                  <td>{o.status === 'paid' && <button className="small-button" onClick={() => ship(o)}>Mark shipped</button>}</td>
+                  <td><Shipping order={o} onSave={saveShipping} /></td>
                 </tr>
               ))}
             </tbody>

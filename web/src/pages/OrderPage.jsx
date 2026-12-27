@@ -105,6 +105,9 @@ export default function OrderPage() {
       {justPaid && order.status === 'pending' && <p className="muted">Confirming the payment...</p>}
 
       <Steps order={order} />
+      {order.trackingCode && (
+        <p className="tracking">Tracking code: <strong>{order.trackingCode}</strong></p>
+      )}
 
       <div className="card">
         <ul className="order-items">
