@@ -107,6 +107,49 @@ describe('buy again', () => {
   });
 });
 
+describe('bought together', () => {
+  const buy = async (agent: Awaited<ReturnType<typeof verifiedCustomer>>['agent'], ids: string[], pay = true) => {
+    for (const id of ids) await agent.put(`/api/cart/items/${id}`).send({ quantity: 1 });
+    const { order } = (await agent.post('/api/orders')).body;
+    if (pay) await agent.post(`/api/demo-checkout/${order.paymentId}/pay`);
+    else await agent.delete('/api/cart');
+  };
+  const names = async (slug: string) =>
+    (await request(ctx.app).get(`/api/products/${slug}/bought-with`)).body.products.map((p: { name: string }) => p.name);
+
+  it('suggests what at least two people took along, the most common first', async () => {
+    const [mug, shirt, cap, lamp, pen] = [
+      await product(),
+      await product({ name: 'Shirt' }),
+      await product({ name: 'Cap' }),
+      await product({ name: 'Lamp' }),
+      await product({ name: 'Pen' }),
+    ];
+    const ana = await verifiedCustomer(ctx);
+    const bia = await verifiedCustomer(ctx, { email: 'bia@example.com' });
+    const caio = await verifiedCustomer(ctx, { email: 'caio@example.com' });
+
+    // the same person twice is still one person
+    await buy(ana.agent, [mug.id, cap.id, shirt.id]);
+    await buy(ana.agent, [mug.id, cap.id]);
+    expect(await names('blue-mug')).toEqual([]);
+
+    await buy(bia.agent, [mug.id, shirt.id, cap.id, lamp.id]);
+    await buy(caio.agent, [mug.id, shirt.id]);
+    // an order nobody paid doesn't count, nor one without the mug
+    await buy(caio.agent, [mug.id, lamp.id], false);
+    await buy(caio.agent, [pen.id, lamp.id]);
+    expect(await names('blue-mug')).toEqual(['Shirt', 'Cap']);
+
+    // sold out or archived ones are left out
+    await ctx.connection.db.update(products).set({ stock: 0 }).where(eq(products.id, shirt.id));
+    expect(await names('blue-mug')).toEqual(['Cap']);
+    await ctx.connection.db.update(products).set({ active: false }).where(eq(products.id, cap.id));
+    expect(await names('blue-mug')).toEqual([]);
+    expect((await request(ctx.app).get('/api/products/cap/bought-with')).status).toBe(404);
+  });
+});
+
 describe('checkout', () => {
   it('needs a confirmed email', async () => {
     const { agent } = await register(ctx.app);

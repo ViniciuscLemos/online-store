@@ -17,6 +17,7 @@ export default function ProductPage() {
   const [quantity, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
   const [related, setRelated] = useState([]);
+  const [together, setTogether] = useState([]);
   const [recent, setRecent] = useState([]);
 
   useEffect(() => {
@@ -40,6 +41,17 @@ export default function ProductPage() {
       // one taken off the shop since is just left out
       if (live) setRecent(results.filter((r) => r.status === 'fulfilled').map((r) => r.value.product));
     });
+    return () => { live = false; };
+  }, [slug]);
+
+  // what people who bought this one took along
+  useEffect(() => {
+    let live = true;
+    setTogether([]);
+    api
+      .get(`/products/${slug}/bought-with`)
+      .then((r) => live && setTogether(r.products))
+      .catch(() => {});
     return () => { live = false; };
   }, [slug]);
 
@@ -69,6 +81,8 @@ export default function ProductPage() {
   }
   if (product === null) return <NotFound />;
 
+  // one that is already in the row above doesn't need to show up twice
+  const more = related.filter((p) => !together.some((t) => t.id === p.id));
   const inCart = cart.items.find((i) => i.product.id === product.id)?.quantity ?? 0;
   const canAdd = Math.max(0, product.stock - inCart);
   const stockClass = product.stock === 0 ? 'out' : product.stock <= 5 ? 'low' : '';
@@ -170,14 +184,23 @@ export default function ProductPage() {
         </div>
       </div>
 
-      {related.length > 0 && (
+      {together.length > 0 && (
+        <section className="related">
+          <h2>Often bought with it</h2>
+          <div className="grid">
+            {together.map((p) => <ProductCard key={p.id} product={p} />)}
+          </div>
+        </section>
+      )}
+
+      {more.length > 0 && (
         <section className="related">
           <div className="row-between">
             <h2>More in {product.category}</h2>
             <Link to={`/?category=${encodeURIComponent(product.category)}`} className="see-all">See all</Link>
           </div>
           <div className="grid">
-            {related.map((p) => <ProductCard key={p.id} product={p} />)}
+            {more.map((p) => <ProductCard key={p.id} product={p} />)}
           </div>
         </section>
       )}

@@ -1,15 +1,20 @@
-import { and, asc, count, desc, eq, gt, gte, ilike, inArray, lte, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireLogin, requireRole } from '../auth/middlewares.js';
 import type { Db } from '../db/index.js';
-import { products, stockAlerts, users, type Product } from '../db/schema.js';
+import { orderItems, orders, products, stockAlerts, users, type Product } from '../db/schema.js';
 import type { Mailer } from '../email/mailer.js';
 import { backInStock } from '../email/templates.js';
 import { HttpError, notFound } from '../lib/errors.js';
 import { adminListQuery, listQuery, productInput, productUpdate, slugify } from './schemas.js';
 
 export const LOW_STOCK = 5;
+
+// this many different people before two products count as bought together: one person's order
+// isn't a habit, and showing it would tell anyone what that person bought
+export const TOGETHER_MIN = 2;
 
 // what the store shows; the admin also sees active, createdAt and updatedAt
 export function toPublicProduct(p: Product) {
@@ -110,6 +115,33 @@ export function productRoutes(db: Db) {
       alert = !!row;
     }
     res.json({ product: toPublicProduct(product), ...(alert === undefined ? {} : { alert }) });
+  });
+
+  // what else was in the paid orders that had this product, by how many people did it. Only what
+  // can be bought now: a suggestion that's sold out is a dead end
+  r.get('/:slug/bought-with', async (req, res) => {
+    const product = await bySlug(req.params.slug);
+    const other = alias(orderItems, 'other');
+    const people = sql<number>`count(distinct ${orders.userId})::int`;
+    const rows = await db
+      .select({ product: products })
+      .from(orderItems)
+      .innerJoin(orders, eq(orders.id, orderItems.orderId))
+      .innerJoin(other, and(eq(other.orderId, orderItems.orderId), ne(other.productId, orderItems.productId)))
+      .innerJoin(products, eq(products.id, other.productId))
+      .where(
+        and(
+          eq(orderItems.productId, product.id),
+          inArray(orders.status, ['paid', 'shipped']),
+          eq(products.active, true),
+          gt(products.stock, 0),
+        ),
+      )
+      .groupBy(products.id)
+      .having(gte(people, TOGETHER_MIN))
+      .orderBy(desc(people), asc(products.name))
+      .limit(4);
+    res.json({ products: rows.map((row) => toPublicProduct(row.product)) });
   });
 
   // "email me when it's back", only for something sold out right now

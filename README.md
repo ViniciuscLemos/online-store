@@ -23,7 +23,7 @@ It's the biggest project in my portfolio. I wanted something close to a real sto
 
 ## What it does
 
-**For customers:** browse and search the catalog, filter by category, price range and what is in stock, add to the cart straight from the product card or from the product page (the cart lives in the database, so it follows you between devices), see more products from the same category, find again the last products looked at (kept in the browser, loaded fresh so the price is never an old one), check out with Stripe, follow the order status on a Placed → Paid → Shipped timeline, with the tracking code when the package has one, buy an old order again in one click (it goes back to the cart as far as the stock goes today, and says what's out of stock or isn't sold anymore), ask for an email when a sold out product comes back (it goes out once, when an admin puts stock back, and only to the people who asked), get an email when the payment goes through and when the order ships. Confirming the email is required before the first order, and there's a "forgot my password" flow.
+**For customers:** browse and search the catalog, filter by category, price range and what is in stock, add to the cart straight from the product card or from the product page (the cart lives in the database, so it follows you between devices), see what other people bought together with a product and more from the same category, find again the last products looked at (kept in the browser, loaded fresh so the price is never an old one), check out with Stripe, follow the order status on a Placed → Paid → Shipped timeline, with the tracking code when the package has one, buy an old order again in one click (it goes back to the cart as far as the stock goes today, and says what's out of stock or isn't sold anymore), ask for an email when a sold out product comes back (it goes out once, when an admin puts stock back, and only to the people who asked), get an email when the payment goes through and when the order ships. Confirming the email is required before the first order, and there's a "forgot my password" flow.
 
 **For admins:** see the last 30 days on top of the orders (how much was sold, how many paid orders, the average order, how many wait to ship and what sold the most), see what's running out at the pace it's selling (20 shirts is nothing if 2 go a day, 3 mugs is plenty if one goes a month), create, edit and archive products, see which ones are low on stock, see every order with the customer, find one by the customer's name, their email or the order number they read out (`#1A2B3C4D`), mark paid orders as shipped, with the tracking code if there is one (it goes in the customer's email, and one that came later or was typed wrong can be fixed), and promote or demote other users.
 
@@ -44,7 +44,7 @@ It's the biggest project in my portfolio. I wanted something close to a real sto
 - **Payments:** Stripe Checkout + webhooks
 - **Emails:** Nodemailer (any SMTP)
 - **Validation:** Zod
-- **Tests:** Vitest + Supertest, 90 integration tests running on an in-memory Postgres (PGlite), and Playwright end to end tests in a real browser
+- **Tests:** Vitest + Supertest, 91 integration tests running on an in-memory Postgres (PGlite), and Playwright end to end tests in a real browser
 
 ## How the important parts work
 
@@ -57,6 +57,8 @@ It's the biggest project in my portfolio. I wanted something close to a real sto
 **Money.** Every price is an integer in cents. The order copies the name and price of each item, so editing a product later doesn't change what the customer paid.
 
 **Stock.** At checkout the cart becomes an order inside a database transaction, and the stock is reserved with `UPDATE products SET stock = stock - n WHERE id = ? AND stock >= n`. If two people try to buy the last unit at the same time, the second update changes no row and that checkout fails, with no oversell (there's a test that fires both requests at once). The database also has a `CHECK (stock >= 0)`, as a last line of defense.
+
+**Bought together.** The product page suggests what else was in the paid orders with that product, ordered by how many different people did it and not by how many orders, so one person who buys the same pair every month doesn't decide it for everyone. It takes at least two people: with one, the page would be showing what that customer bought.
 
 **Payment.** The order starts as `pending` and the API creates a Stripe Checkout session. The browser is sent to Stripe, and the order only becomes `paid` when Stripe calls the webhook. The webhook checks Stripe's signature over the raw body, so nobody can fake a "paid" event by calling the route, and it's idempotent, because Stripe can send the same event more than once. If the checkout expires or the customer cancels, the order is canceled and the reserved stock goes back. A job also cleans up pending orders older than 35 minutes, in case a webhook never arrives.
 
@@ -126,6 +128,7 @@ I first tried to deploy with PGlite to avoid a separate database, but Postgres r
 GET    /api/products                       catalog (search, category, price range, sort, pages)
 GET    /api/products/categories
 GET    /api/products/:slug                 with "alert" when logged in: whether you asked for the back in stock email
+GET    /api/products/:slug/bought-with     up to 4 in stock products from the same paid orders, once 2 different people did it
 PUT    /api/products/:slug/alert           email me when it's back (only for a sold out product)
 DELETE /api/products/:slug/alert
 
